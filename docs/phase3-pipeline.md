@@ -62,3 +62,15 @@ The unchanged rerun tests caching, not reproducibility of fitting. In a second c
 ```
 
 The helper hashes both model NPZ files by their bytes and compares the full validation patch and event metrics as JSON values, without rounding. It requires matching manifest, model and preprocessing versions, and matching tolerance in repeat mode. It reports frozen lineage hashes separately; their equality (and equality of full reports, timestamps, absolute paths or MLflow run IDs) is not required. Exit codes: `0` matches the selected check, `1` mismatch, `2` invalid or missing input. The helper does not run stages, open audio or certify that two fits actually occurred; keep the DVC logs and lineage receipts as separate evidence. Exact repeatability here is a same-environment check, not a cross-platform guarantee.
+
+## Verified run
+
+Two clean worktrees at `cb00954a6d44812c1866c067b998b005e9afd3a9` used Windows x64, Python 3.12.14, PyTorch `2.15.0+cpu`, DVC 3.67.1 and MLflow Skinny 3.18.0. The second environment was installed independently from the dependency snapshot. Each worktree staged 76 training and 9 validation recordings; the held-out files were absent. Both cold runs executed all five stages and produced byte-identical weights, frozen candidate metadata and validation reports. The selected classical model reproduced the Phase 2 development event macro F1 of **0.8901** at 50 ms.
+
+| Check | Observed result |
+| --- | --- |
+| Rerun the same input and config | All five stages were skipped. The local MLflow receipt was unchanged. |
+| Change only validation tolerance from 50 to 40 ms | Only `evaluate` and `track` ran. Both model weights, candidate freeze, and validation patch metrics stayed the same. The new event metrics were tracked in a separate run. |
+| Restore the original tolerance | DVC restored the cached validation output and the tracker reused the original MLflow run. |
+
+The frozen candidate digest was `51dc654187234816ba8f80deea3ad3fb7f7e1946c00ccd39f2fed7e8087c7f52`; the validation report digest was `8e7512dc192161bcfdbf809227360a62c9ae9ccacd5a9f58c6210f74374495b1`. The two model files also matched the original Phase 2 artifact hashes. The full test suite passed (265 tests), along with Ruff and `pip check`. MLflow emitted a SQLAlchemy deprecation warning during the suite but completed the real runs. No holdout evaluation or model promotion was performed.

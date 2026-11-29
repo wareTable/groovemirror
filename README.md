@@ -82,4 +82,4 @@ These are only three selected development recordings, so I'd treat the scores as
 - `data/raw/`, `data/processed/`: local source recordings and normalized annotations, ignored by Git.
 - `artifacts/`: generated reports, plots and scratch runs, also ignored by Git.
 
-Additional work: the backend, frontend, DVC, MLflow and deployment are still planned for later phases.
+The backend, frontend and deployment are still planned for later phases.
