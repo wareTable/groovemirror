@@ -36,7 +36,8 @@ def inputs(tmp_path):
     frozen = {'schema_version': 1, 'selection_split': 'val', 'selected_model': 'classical',
               'preprocessing_version': 'synthetic-v1', 'tolerance_seconds': 0.05,
               'audio_config': {'sample_rate': 22050}, 'patch_config': {'version': 'synthetic'},
-              'train_config': {'seed': 42}, 'code': {'git_commit': None}, 'environment': {'seed': 42},
+              'train_config': {'seed': 42}, 'code': {'git_commit': 'a' * 40}, 'environment': {'seed': 42},
+              'manifest_version': 'synthetic-manifest-v1',
               'models': models, **{field: digest(field.encode()) for field in LINEAGE_HASHES}}
     checksum = write_json(run / 'frozen.json', frozen)
     (run / 'frozen.sha256').write_text(checksum + '\n', encoding='ascii')
@@ -46,7 +47,8 @@ def inputs(tmp_path):
                         'preprocessing_version': frozen['preprocessing_version'],
                         'model_version': models['classical']['model_version'],
                         'tolerance_seconds': 0.05, 'patch_metrics': {'macro': {'f1': 0.7}},
-                        'event_metrics': {'macro': {'f1': 0.5}}})
+                        'recordings': 3, 'evaluation_config_sha256': digest(b'eval config'),
+                        'event_metrics': {'macro': {'f1': 0.5}, 'tolerance_seconds': 0.05}})
     return run, report, tmp_path / 'local store'
 
 
@@ -61,7 +63,8 @@ def test_invalid_checksum_creates_no_store(inputs, name):
 
 @pytest.mark.parametrize('field,value', [('split', 'test'), ('frozen_sha256', 'other'),
     ('manifest_sha256', 'other'), ('preprocessing_version', 'other'), ('model_version', 'other'),
-    ('tolerance_seconds', 0.1), ('schema_version', 2)])
+    ('tolerance_seconds', -0.1), ('schema_version', 2), ('recordings', True),
+    ('evaluation_config_sha256', 'invalid'), ('event_metrics', {'tolerance_seconds': 0.1})])
 def test_report_must_be_linked_to_candidate(inputs, field, value):
     _, report, store = inputs
     data = json.loads(report.read_bytes())
@@ -107,10 +110,20 @@ def test_local_cli_repeat_and_receipt_recovery(inputs):
     receipt_file.unlink()
     assert track(*inputs) == json.loads(receipt_file.read_bytes()) == receipt
     assert len(client.search_runs([experiment.experiment_id])) == 1
-    # A byte-different report intentionally identifies a different run.
-    report.write_bytes(report.read_bytes() + b'\n')
-    assert track(*inputs)['run_id'] != receipt['run_id']
+    assert logged.data.tags['manifest_version'] == 'synthetic-manifest-v1'
+    assert logged.data.tags['git_commit'] == 'a' * 40
+    assert logged.data.params['train.seed'] == '42'
+    data = json.loads(report.read_bytes())
+    data['tolerance_seconds'] = data['event_metrics']['tolerance_seconds'] = 0.1
+    data['evaluation_config_sha256'] = digest(b'changed eval config')
+    write_json(report, data)
+    changed = track(*inputs)
+    assert changed['frozen_sha256'] == receipt['frozen_sha256']
+    assert changed['run_id'] != receipt['run_id']
     assert len(client.search_runs([experiment.experiment_id])) == 2
+    new_run = client.get_run(changed['run_id'])
+    assert new_run.data.tags['evaluation_config_sha256'] == data['evaluation_config_sha256']
+    assert new_run.data.params['tolerance_seconds'] == '0.1'
 
 
 def test_reject_existing_remote_artifact_location(inputs):
