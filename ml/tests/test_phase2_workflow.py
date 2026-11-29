@@ -46,9 +46,13 @@ def test_training_never_opens_test_audio_and_holds_frozen_config(tmp_path, monke
     monkeypatch.setattr(phase2, 'fit_cnn', lambda *_a, **_k: (FakeModel(), {}))
     monkeypatch.setattr(phase2, 'save_model', lambda model, path: path.write_bytes(b'fake model'))
     monkeypatch.setattr(phase2, 'load_model', lambda path: FakeModel())
+    # The synthetic fit has no PyTorch runtime to record.
+    environment = {'device': 'synthetic-test'}
+    monkeypatch.setattr(phase2, 'environment', lambda: environment)
     phase2.train(options)
     assert calls == ['train', 'val']
     frozen, row, *_ = phase2.load_candidate(options.output)
+    assert frozen['environment'] == environment
     assert frozen['selected_model'] == 'classical'  # deterministic tie
     assert frozen['selection_split'] == 'val'
     assert row['thresholds'] and row['artifact_reload_equal']
