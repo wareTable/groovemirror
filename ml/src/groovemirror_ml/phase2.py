@@ -96,7 +96,8 @@ def stack(rows: list[Recording]) -> tuple[np.ndarray, np.ndarray]:
     return np.concatenate([row.patches for row in rows]), np.concatenate([row.targets for row in rows])
 
 
-def choose_thresholds(y: np.ndarray, probabilities: np.ndarray) -> list[float]:
+def choose_thresholds(y: np.ndarray, probabilities: np.ndarray,
+                      grid: tuple[float, ...] = THRESHOLD_GRID) -> list[float]:
     """Choose per-class patch F1 on validation. Ties favor 0.5, then higher."""
     thresholds = []
     for column, _ in enumerate(INSTRUMENTS):
@@ -108,7 +109,7 @@ def choose_thresholds(y: np.ndarray, probabilities: np.ndarray) -> list[float]:
             guess = probabilities[:, column] >= limit
             score = 2 * np.count_nonzero(actual & guess) / (actual.sum() + guess.sum())
             return float(score), -abs(round(limit - 0.5, 6)), limit
-        thresholds.append(max(THRESHOLD_GRID, key=objective))
+        thresholds.append(max(grid, key=objective))
     return thresholds
 
 
@@ -168,16 +169,25 @@ def train(args: argparse.Namespace) -> None:
     root = args.data_root.resolve()
     x_train, y_train = stack(load_partition(manifest, 'train', root, audio, patch))
     val = load_partition(manifest, 'val', root, audio, patch)
+    runs = fit_candidates(x_train, y_train, val, args.output, args.seed, args.epochs,
+                          args.batch_size, preprocessing, args.tolerance)
+    freeze_run(args.output, manifest['manifest_version'], sha256(args.manifest), audio, patch,
+               args.tolerance, args.seed, args.epochs, args.batch_size, runs)
+
+
+def fit_candidates(x_train, y_train, val, output, seed, epochs, batch_size, preprocessing,
+                   tolerance, *, grid=THRESHOLD_GRID, learning_rate=0.001, l2=1.0):
+    """Fit on train and choose thresholds and checkpoints on validation only."""
     x_val, y_val = stack(val)
-    args.output.mkdir(parents=True, exist_ok=False)
+    output.mkdir(parents=True, exist_ok=False)
     runs = {}
     for kind in KINDS:
         if kind == 'classical':
-            model, history = fit_classical(x_train, y_train, seed=args.seed)
+            model, history = fit_classical(x_train, y_train, seed=seed, l2=l2)
         else:
-            model, history = fit_cnn(x_train, y_train, x_val, y_val, seed=args.seed,
-                                     epochs=args.epochs, batch_size=args.batch_size)
-        artifact = args.output / f'{kind}.npz'
+            model, history = fit_cnn(x_train, y_train, x_val, y_val, seed=seed,
+                                     epochs=epochs, batch_size=batch_size, learning_rate=learning_rate)
+        artifact = output / f'{kind}.npz'
         save_model(model, artifact)
         digest = sha256(artifact)
         restored = load_model(artifact)
@@ -185,26 +195,36 @@ def train(args: argparse.Namespace) -> None:
         if not np.array_equal(probabilities, restored.predict_proba(x_val)):
             raise ValueError(f'{kind} artifact reload changed validation predictions')
         version = f'{kind}-sha256:{digest}'
-        thresholds = choose_thresholds(y_val, probabilities)
-        validation_events = score_events(restored, val, thresholds, version, preprocessing, args.tolerance)
+        thresholds = choose_thresholds(y_val, probabilities, grid)
+        validation_events = score_events(restored, val, thresholds, version, preprocessing, tolerance)
         runs[kind] = {'artifact_sha256': digest, 'model_version': version, 'thresholds': thresholds,
                       'history': history, 'train_patches': patch_metrics(y_train, model.predict_proba(x_train), thresholds),
                       'validation_patches': patch_metrics(y_val, probabilities, thresholds),
                       'validation_events': validation_events, 'artifact_reload_equal': True}
+    return runs
+
+
+def freeze_run(output, manifest_version, manifest_digest, audio, patch, tolerance, seed, epochs,
+               batch_size, runs, *, extra=None):
+    """Record the selected candidate and the exact inputs behind it."""
     best = max(KINDS, key=lambda kind: runs[kind]['validation_events']['macro']['f1'])
-    frozen = {'schema_version': RUN_SCHEMA, 'manifest_version': manifest['manifest_version'],
-              'manifest_sha256': sha256(args.manifest), 'instruments': list(INSTRUMENTS),
+    frozen = {'schema_version': RUN_SCHEMA, 'manifest_version': manifest_version,
+              'manifest_sha256': manifest_digest, 'instruments': list(INSTRUMENTS),
               'audio_config': audio.to_dict(), 'patch_config': patch.to_dict(),
-              'preprocessing_version': preprocessing, 'tolerance_seconds': args.tolerance,
-              'seed': args.seed, 'epochs': args.epochs, 'batch_size': args.batch_size,
+              'preprocessing_version': config_version(audio.to_dict(), patch.to_dict()),
+              'tolerance_seconds': tolerance, 'seed': seed, 'epochs': epochs, 'batch_size': batch_size,
               'code': source_lineage(), 'environment': environment(), 'selection_split': 'val',
               'selection_rule': 'validation detected-event macro F1; ties favor classical',
               'threshold_rule': 'per-class validation reference-patch F1 on fixed grid',
               'selected_model': best, 'models': runs}
-    freeze_path = args.output / 'frozen.json'
+    if extra is not None:
+        if frozen.keys() & extra.keys():
+            raise ValueError('Additional lineage must not overwrite frozen fields')
+        frozen.update(extra)
+    freeze_path = output / 'frozen.json'
     write_json(freeze_path, frozen)
     digest = sha256(freeze_path)
-    with (args.output / 'frozen.sha256').open('x', encoding='ascii', newline='\n') as stream:
+    with (output / 'frozen.sha256').open('x', encoding='ascii', newline='\n') as stream:
         stream.write(digest + '\n')
     print(f'Frozen {best}: {freeze_path} (SHA-256 {digest})')
 

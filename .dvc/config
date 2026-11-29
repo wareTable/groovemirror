@@ -1,0 +1,4 @@
+[core]
+    analytics = false
+    # DVC's local lockfile is intentionally Git-ignored.
+    no_scm = true

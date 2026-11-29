@@ -25,9 +25,11 @@ Thumbs.db
 data/raw/
 data/processed/
 data/annotations/
+/data/local/
 
 # Models, predictions, plots and experiment state
 artifacts/
+/dvc.lock
 mlruns/
 mlartifacts/
 *.pt

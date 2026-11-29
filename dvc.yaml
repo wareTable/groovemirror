@@ -1,0 +1,118 @@
+stages:
+  validate:
+    cmd: >-
+      python -m groovemirror_ml.phase3_data validate
+      --manifest data/manifests/idmt-phase2-splits.json
+      --data-root data/local/phase3-dev
+      --output artifacts/phase3-pipeline/validated.json
+    deps:
+      - data/manifests/idmt-phase2-splits.json
+      - data/local/phase3-dev
+      - ml/src/groovemirror_ml/__init__.py
+      - ml/src/groovemirror_ml/data/__init__.py
+      - ml/src/groovemirror_ml/data/phase2.py
+      - ml/src/groovemirror_ml/phase3_data.py
+      - requirements-phase3.lock.txt
+    outs:
+      - artifacts/phase3-pipeline/validated.json
+
+  preprocess:
+    cmd: >-
+      python -m groovemirror_ml.phase3 preprocess
+      --manifest data/manifests/idmt-phase2-splits.json
+      --data-root data/local/phase3-dev
+      --validation artifacts/phase3-pipeline/validated.json
+      --audio-config configs/audio.yaml
+      --patch-config configs/phase3/patch.yaml
+      --output artifacts/phase3-pipeline/patches
+    deps:
+      - artifacts/phase3-pipeline/validated.json
+      - configs/audio.yaml
+      - configs/phase3/patch.yaml
+      - data/manifests/idmt-phase2-splits.json
+      - data/local/phase3-dev
+      - ml/src/groovemirror_ml/__init__.py
+      - ml/src/groovemirror_ml/data/__init__.py
+      - ml/src/groovemirror_ml/data/phase2.py
+      - ml/src/groovemirror_ml/features/__init__.py
+      - ml/src/groovemirror_ml/features/audio.py
+      - ml/src/groovemirror_ml/features/patches.py
+      - ml/src/groovemirror_ml/phase2.py
+      - ml/src/groovemirror_ml/phase3.py
+      - ml/src/groovemirror_ml/phase3_config.py
+      - ml/src/groovemirror_ml/phase3_data.py
+      - requirements-phase3.lock.txt
+    outs:
+      - artifacts/phase3-pipeline/patches
+
+  train:
+    cmd: >-
+      python -m groovemirror_ml.phase3 train
+      --features artifacts/phase3-pipeline/patches
+      --config configs/phase3/train.yaml
+      --output artifacts/phase3-pipeline/candidate
+    deps:
+      - artifacts/phase3-pipeline/patches
+      - configs/phase3/train.yaml
+      # Candidate lineage fingerprints the package's Python sources.
+      - ml/src/groovemirror_ml/__init__.py
+      - ml/src/groovemirror_ml/__main__.py
+      - ml/src/groovemirror_ml/cli.py
+      - ml/src/groovemirror_ml/data/__init__.py
+      - ml/src/groovemirror_ml/data/phase2.py
+      - ml/src/groovemirror_ml/evaluation/__init__.py
+      - ml/src/groovemirror_ml/evaluation/instruments.py
+      - ml/src/groovemirror_ml/evaluation/onsets.py
+      - ml/src/groovemirror_ml/features/__init__.py
+      - ml/src/groovemirror_ml/features/audio.py
+      - ml/src/groovemirror_ml/features/patches.py
+      - ml/src/groovemirror_ml/instrument_models.py
+      - ml/src/groovemirror_ml/phase2.py
+      - ml/src/groovemirror_ml/phase3.py
+      - ml/src/groovemirror_ml/phase3_config.py
+      - ml/src/groovemirror_ml/phase3_data.py
+      - ml/src/groovemirror_ml/phase3_tracking.py
+      - requirements-phase3.lock.txt
+    outs:
+      - artifacts/phase3-pipeline/candidate
+
+  evaluate:
+    cmd: >-
+      python -m groovemirror_ml.phase3 evaluate
+      --features artifacts/phase3-pipeline/patches
+      --run artifacts/phase3-pipeline/candidate
+      --config configs/phase3/evaluation.yaml
+      --output artifacts/phase3-pipeline/validation.json
+    deps:
+      - artifacts/phase3-pipeline/patches
+      - artifacts/phase3-pipeline/candidate
+      - configs/phase3/evaluation.yaml
+      - ml/src/groovemirror_ml/__init__.py
+      - ml/src/groovemirror_ml/data/__init__.py
+      - ml/src/groovemirror_ml/evaluation/__init__.py
+      - ml/src/groovemirror_ml/evaluation/instruments.py
+      - ml/src/groovemirror_ml/evaluation/onsets.py
+      - ml/src/groovemirror_ml/instrument_models.py
+      - ml/src/groovemirror_ml/phase2.py
+      - ml/src/groovemirror_ml/phase3.py
+      - ml/src/groovemirror_ml/phase3_config.py
+      - requirements-phase3.lock.txt
+    outs:
+      - artifacts/phase3-pipeline/validation.json
+
+  track:
+    cmd: >-
+      python -m groovemirror_ml.phase3_tracking
+      --run artifacts/phase3-pipeline/candidate
+      --report artifacts/phase3-pipeline/validation.json
+      --store artifacts/phase3-mlflow
+    deps:
+      - artifacts/phase3-pipeline/candidate
+      - artifacts/phase3-pipeline/validation.json
+      - ml/src/groovemirror_ml/__init__.py
+      - ml/src/groovemirror_ml/phase3_tracking.py
+      - requirements-phase3.lock.txt
+    outs:
+      - artifacts/phase3-mlflow:
+          persist: true
+          cache: false
