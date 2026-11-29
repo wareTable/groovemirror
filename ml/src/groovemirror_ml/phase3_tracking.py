@@ -17,7 +17,7 @@ LINEAGE_HASHES = ('manifest_sha256', 'feature_metadata_sha256', 'training_config
                   'environment_lock_sha256')
 REPORT_FIELDS = {'schema_version', 'split', 'frozen_sha256', 'manifest_sha256',
                  'preprocessing_version', 'model_version', 'tolerance_seconds',
-                 'patch_metrics', 'event_metrics'}
+                 'patch_metrics', 'event_metrics', 'recordings', 'evaluation_config_sha256'}
 
 
 def _digest(data):
@@ -89,7 +89,7 @@ def _load_inputs(directory, report_file):
     expected = {'schema_version': 1, 'split': 'val', 'frozen_sha256': freeze_hash,
                 'manifest_sha256': frozen['manifest_sha256'],
                 'preprocessing_version': frozen['preprocessing_version'],
-                'model_version': models[selected]['model_version'], 'tolerance_seconds': tolerance}
+                'model_version': models[selected]['model_version']}
     if set(report) != REPORT_FIELDS:
         raise ValueError('Unexpected validation report fields')
     for field, value in expected.items():
@@ -98,6 +98,17 @@ def _load_inputs(directory, report_file):
             raise ValueError(f'Validation report {field} does not match the freeze')
     for field in ('patch_metrics', 'event_metrics'):
         _object(report[field], field)
+    digest = report['evaluation_config_sha256']
+    if not isinstance(digest, str) or not re.fullmatch('[0-9a-f]{64}', digest):
+        raise ValueError('Invalid evaluation_config_sha256')
+    if type(report['recordings']) is not int or report['recordings'] < 1:
+        raise ValueError('Invalid recordings count')
+    tolerance = report['tolerance_seconds']
+    if type(tolerance) not in (int, float) or not 0 <= tolerance <= 1:
+        raise ValueError('Invalid report tolerance_seconds')
+    event_tolerance = report['event_metrics'].get('tolerance_seconds')
+    if type(event_tolerance) not in (int, float) or event_tolerance != tolerance:
+        raise ValueError('event_metrics.tolerance_seconds does not match the report')
     artifacts['report.json'] = report_bytes
     return frozen, report, artifacts, freeze_hash, _digest(report_bytes)
 
@@ -182,6 +193,10 @@ def track(directory: Path, report_file: Path, store: Path) -> dict:
                 'report_sha256': report_hash, 'preprocessing_version': report['preprocessing_version'],
                 'model_version': report['model_version'], 'selected_model': frozen['selected_model'],
                 **{field: frozen[field] for field in LINEAGE_HASHES}}
+        tags['evaluation_config_sha256'] = report['evaluation_config_sha256']
+        tags['manifest_version'] = frozen['manifest_version']
+        if frozen['code'].get('git_commit') is not None:
+            tags['git_commit'] = frozen['code']['git_commit']
         run = client.create_run(experiment_id, tags=tags, run_name='phase3-validation')
         run_id = run.info.run_id
         try:
@@ -189,6 +204,8 @@ def track(directory: Path, report_file: Path, store: Path) -> dict:
             if location == artifact_root or not location.is_relative_to(artifact_root):
                 raise ValueError('MLflow run artifacts would escape the local artifact directory')
             client.log_param(run_id, 'tolerance_seconds', report['tolerance_seconds'])
+            for key, value in frozen['train_config'].items():
+                client.log_param(run_id, f'train.{key}', json.dumps(value, sort_keys=True, allow_nan=False))
             for key, value in metrics.items():
                 client.log_metric(run_id, key, value, synchronous=True)
             # Explicit allowlist; never log the whole input directory. Frozen JSON
