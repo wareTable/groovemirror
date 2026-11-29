@@ -1,6 +1,6 @@
 # Phase 3: reproduce a development run on Windows CPU
 
-Run this from the repository root in PowerShell. Use a clean checkout with a fresh local DVC cache and local MLflow store for the first run. No DVC remote or hosted MLflow service is needed. These are train/validation development runs, not holdout results or model promotion.
+Run this from the repository root in PowerShell. Use a clean checkout with a fresh local DVC cache and local MLflow store for the first run. DVC runs in local `no_scm` mode: Git versions the stage definitions and dataset manifest, while DVC keeps its generated lock and cache in the checkout. No DVC remote or hosted MLflow service is needed. These are train/validation development runs, not holdout results or model promotion.
 
 ## Install and stage
 
@@ -32,6 +32,7 @@ Activate the environment through `PATH` for DVC subprocesses. Keep all logs and 
 
 ```powershell
 $env:PATH = "$((Resolve-Path .\.venv\Scripts).Path);$env:PATH"
+$env:OMP_NUM_THREADS='2'; $env:MKL_NUM_THREADS='2'; $env:OPENBLAS_NUM_THREADS='2'
 New-Item -ItemType Directory artifacts/phase3-repro
 & $Dvc repro 2>&1 | Tee-Object artifacts/phase3-repro/first.log
 Copy-Item -Recurse artifacts/phase3-pipeline artifacts/phase3-repro/first

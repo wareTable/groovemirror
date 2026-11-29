@@ -4,6 +4,8 @@ This project is a drum rhythm coach for my ML/MLOps portfolio. We need to be abl
 
 For now, GrooveMirror takes a WAV file through the command line. Phase 1 checks when the hits happen, and Phase 2 adds probabilities for kick, snare and hi-hat. The [onset baseline report](docs/baseline-report.md) has the Phase 1 results. The [instrument classifier guide](docs/phase2-classifier.md) covers the next set of runs and how to try it yourself. The deployed app is still planned.
 
+To rerun the classifier training and see what went into a result, follow the [DVC and MLflow guide](docs/phase3-pipeline.md). It runs locally on CPU with the training and validation recordings only.
+
 ## Getting it running
 
 The setup was tested with CPython 3.12.14 on Windows 11 x86-64. I'd use Python 3.12 for now since that's the environment that's been checked. Other platforms and environments haven't been verified yet. Keep the dependencies in a project-local environment so they don't affect your other Python projects.
