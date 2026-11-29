@@ -1,0 +1,7 @@
+version: logmel-v1
+sample_rate: 22050
+n_fft: 1024
+hop_length: 256
+n_mels: 40
+pre_frames: 4
+post_frames: 20
