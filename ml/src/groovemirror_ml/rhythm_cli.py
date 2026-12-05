@@ -17,10 +17,6 @@ def _finite_seconds(value: str) -> float:
     return seconds
 
 
-def _reject_json_constant(value: str) -> None:
-    raise ValueError(f"invalid JSON constant: {value}")
-
-
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="groovemirror-score", description=__doc__)
     parser.add_argument("--pattern", required=True, type=Path, help="Rhythm pattern JSON")
@@ -33,7 +29,7 @@ def main(argv: list[str] | None = None) -> int:
     # Defer runtime imports so --help is available without loading scoring dependencies.
     from yaml import YAMLError
 
-    from .rhythm_patterns import load_pattern
+    from .rhythm_patterns import load_pattern, read_rhythm_json
     from .rhythm_scoring import load_scoring_config, score_rhythm
 
     stage = f"output {args.output}"
@@ -49,9 +45,7 @@ def main(argv: list[str] | None = None) -> int:
         stage = f"pattern {args.pattern}"
         pattern = load_pattern(args.pattern)
         stage = f"predictions {args.predictions}"
-        prediction = json.loads(
-            args.predictions.read_text(encoding="utf-8"), parse_constant=_reject_json_constant
-        )
+        prediction = read_rhythm_json(args.predictions)
         if not isinstance(prediction, dict):
             raise ValueError("expected a JSON object")
         stage = f"config {args.config}"

@@ -77,8 +77,12 @@ def _invalid_constant(token: str) -> object:
     raise ValueError(f"Nonstandard JSON constant: {token}")
 
 
+def read_rhythm_json(path: str | Path) -> object:
+    """Read UTF-8 JSON without accepting duplicate keys or nonstandard constants."""
+    text = Path(path).read_text(encoding="utf-8")
+    return json.loads(text, object_pairs_hook=_unique_object, parse_constant=_invalid_constant)
+
+
 def load_pattern(path: str | Path) -> dict:
     """Load a UTF-8 JSON pattern; I/O errors propagate, invalid content raises ValueError."""
-    text = Path(path).read_text(encoding="utf-8")
-    document = json.loads(text, object_pairs_hook=_unique_object, parse_constant=_invalid_constant)
-    return validate_pattern(document)
+    return validate_pattern(read_rhythm_json(path))

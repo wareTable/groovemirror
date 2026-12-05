@@ -17,7 +17,7 @@ The example is hand-authored, not an evaluation of audio or a trained model. Wit
 
 A reference JSON has `schema_version: 1`, a `pattern_id`, a positive `bpm`, and `events`. Each event is one `instrument` (`kick`, `snare`, or `hihat`) and its `time_seconds` from the start of the pattern. BPM tells you the tempo the pattern was built for; the scorer uses the explicit timestamps and does not stretch them to fit the player. Different instruments can share a timestamp. Exact duplicates of the same reference instrument at the same time are rejected so the expected hit count is unambiguous.
 
-The [Phase 2 prediction schema](phase2-classifier.md#prediction-json-schema-1) has one candidate row per time and a list of predicted labels. A multi-label row counts once for each indicated instrument. A row with no labels does not count as a hit. The scorer uses the given labels, not new thresholds on the probabilities. Repeated predictions for one instrument stay separate and can count as extras.
+The [Phase 2 prediction schema](phase2-classifier.md#prediction-json-schema-1) has one candidate row per time and a list of predicted labels. Both JSON inputs reject duplicate object keys rather than silently taking the last value. A multi-label row counts once for each indicated instrument. A row with no labels does not count as a hit. The scorer uses the given labels, not new thresholds on the probabilities. Repeated predictions for one instrument stay separate and can count as extras.
 
 For each instrument, the scorer matches as many hits as possible within the window, then minimizes total absolute timing error. Ties use the shared matcher's deterministic order. The default config makes the windows inclusive:
 

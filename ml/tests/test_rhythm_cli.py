@@ -4,11 +4,11 @@ import json
 from pathlib import Path
 import subprocess
 import sys
-from types import ModuleType
 
 import pytest
 from yaml import YAMLError
 
+from groovemirror_ml import rhythm_patterns, rhythm_scoring
 from groovemirror_ml.rhythm_cli import main
 
 
@@ -19,8 +19,6 @@ def cli(tmp_path, monkeypatch):
     )}
     for name in ("pattern", "predictions", "config"):
         paths[name].write_text(json.dumps({name: True}), encoding="utf-8")
-    patterns = ModuleType("groovemirror_ml.rhythm_patterns")
-    scoring = ModuleType("groovemirror_ml.rhythm_scoring")
 
     def load(path):
         assert isinstance(path, Path)
@@ -32,18 +30,16 @@ def cli(tmp_path, monkeypatch):
         assert config == {"config": True}
         return {"offset": recording_offset_seconds, "nested": {"z": 0, "a": None}}
 
-    patterns.load_pattern = load
-    scoring.load_scoring_config = load
-    scoring.score_rhythm = score
-    for module in (patterns, scoring):
-        monkeypatch.setitem(sys.modules, module.__name__, module)
+    monkeypatch.setattr(rhythm_patterns, "load_pattern", load)
+    monkeypatch.setattr(rhythm_scoring, "load_scoring_config", load)
+    monkeypatch.setattr(rhythm_scoring, "score_rhythm", score)
 
     def run(*extra, **replacements):
         argv = [arg for name, path in (paths | replacements).items()
                 for arg in (f"--{name}", str(path))]
         return main(argv + list(extra))
 
-    return run, paths, scoring
+    return run, paths, rhythm_scoring
 
 
 def test_module_help():
@@ -89,7 +85,9 @@ def test_hard_link_alias_is_preserved(cli, capsys):
     assert paths["predictions"].read_bytes() == before
 
 
-@pytest.mark.parametrize("content", ["{", "[]", '{"x": NaN}', '{"x": Infinity}'])
+@pytest.mark.parametrize("content", [
+    "{", "[]", '{"x": NaN}', '{"x": Infinity}', '{"predictions": false, "predictions": true}',
+])
 def test_bad_predictions_leave_no_output(cli, capsys, content):
     run, paths, _ = cli
     paths["predictions"].write_text(content, encoding="utf-8")
