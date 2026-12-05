@@ -1,0 +1,3 @@
+schema_version: 1
+on_time_tolerance_seconds: 0.05
+max_matching_window_seconds: 0.12
