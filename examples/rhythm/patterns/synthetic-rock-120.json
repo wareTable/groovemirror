@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "pattern_id": "synthetic-rock-120",
+  "bpm": 120,
+  "events": [
+    {"time_seconds": 0, "instrument": "kick"},
+    {"time_seconds": 0, "instrument": "hihat"},
+    {"time_seconds": 0.25, "instrument": "hihat"},
+    {"time_seconds": 0.5, "instrument": "snare"},
+    {"time_seconds": 0.5, "instrument": "hihat"},
+    {"time_seconds": 0.75, "instrument": "hihat"},
+    {"time_seconds": 1, "instrument": "kick"},
+    {"time_seconds": 1, "instrument": "hihat"},
+    {"time_seconds": 1.25, "instrument": "hihat"},
+    {"time_seconds": 1.5, "instrument": "snare"},
+    {"time_seconds": 1.5, "instrument": "hihat"},
+    {"time_seconds": 1.75, "instrument": "hihat"}
+  ]
+}
