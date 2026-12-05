@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "pattern_id": "synthetic-offbeat-96",
+  "bpm": 96,
+  "events": [
+    {"time_seconds": 0, "instrument": "kick"},
+    {"time_seconds": 0.3125, "instrument": "hihat"},
+    {"time_seconds": 0.625, "instrument": "snare"},
+    {"time_seconds": 0.9375, "instrument": "hihat"},
+    {"time_seconds": 0.9375, "instrument": "kick"},
+    {"time_seconds": 1.5625, "instrument": "hihat"},
+    {"time_seconds": 1.875, "instrument": "snare"},
+    {"time_seconds": 2.1875, "instrument": "hihat"}
+  ]
+}

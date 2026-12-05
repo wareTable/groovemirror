@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "model_version": "synthetic-demo-v1",
+  "preprocessing_version": "synthetic-demo-v1",
+  "events": [
+    {"time_seconds": 0.02, "probabilities": {"kick": 0.95, "snare": 0.01, "hihat": 0.93}, "labels": ["kick", "hihat"]},
+    {"time_seconds": 0.20, "probabilities": {"kick": 0.01, "snare": 0.01, "hihat": 0.91}, "labels": ["hihat"]},
+    {"time_seconds": 0.35, "probabilities": {"kick": 0.01, "snare": 0.01, "hihat": 0.03}, "labels": []},
+    {"time_seconds": 0.59, "probabilities": {"kick": 0.02, "snare": 0.94, "hihat": 0.95}, "labels": ["snare", "hihat"]},
+    {"time_seconds": 0.77, "probabilities": {"kick": 0.01, "snare": 0.02, "hihat": 0.96}, "labels": ["hihat"]},
+    {"time_seconds": 1.02, "probabilities": {"kick": 0.93, "snare": 0.02, "hihat": 0.95}, "labels": ["kick", "hihat"]},
+    {"time_seconds": 1.02, "probabilities": {"kick": 0.90, "snare": 0.01, "hihat": 0.02}, "labels": ["kick"]},
+    {"time_seconds": 1.27, "probabilities": {"kick": 0.01, "snare": 0.01, "hihat": 0.95}, "labels": ["hihat"]},
+    {"time_seconds": 1.52, "probabilities": {"kick": 0.01, "snare": 0.02, "hihat": 0.90}, "labels": ["hihat"]},
+    {"time_seconds": 1.77, "probabilities": {"kick": 0.01, "snare": 0.01, "hihat": 0.92}, "labels": ["hihat"]},
+    {"time_seconds": 2.12, "probabilities": {"kick": 0.01, "snare": 0.90, "hihat": 0.01}, "labels": ["snare"]}
+  ]
+}
