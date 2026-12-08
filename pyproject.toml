@@ -24,6 +24,7 @@ classifier = ["torch>=2.6,<3"]
 [project.scripts]
 groovemirror-baseline = "groovemirror_ml.cli:main"
 groovemirror-classifier = "groovemirror_ml.phase2:main"
+groovemirror-score = "groovemirror_ml.rhythm_cli:main"
 
 [tool.setuptools.packages.find]
 where = ["ml/src"]

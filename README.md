@@ -6,6 +6,8 @@ For now, GrooveMirror takes a WAV file through the command line. Phase 1 checks 
 
 To rerun the classifier training and see what went into a result, follow the [DVC and MLflow guide](docs/phase3-pipeline.md). It runs locally on CPU with the training and validation recordings only.
 
+If you already have a prediction JSON, the [rhythm scoring guide](docs/rhythm-scoring.md) shows how to compare it with a drum pattern and check which hits were early, late, missed, or extra.
+
 ## Getting it running
 
 The setup was tested with CPython 3.12.14 on Windows 11 x86-64. I'd use Python 3.12 for now since that's the environment that's been checked. Other platforms and environments haven't been verified yet. Keep the dependencies in a project-local environment so they don't affect your other Python projects.
