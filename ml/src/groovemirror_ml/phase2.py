@@ -5,6 +5,7 @@ import argparse
 from dataclasses import dataclass
 import hashlib
 from importlib import metadata
+from io import BytesIO
 import json
 import os
 from pathlib import Path
@@ -229,8 +230,9 @@ def freeze_run(output, manifest_version, manifest_digest, audio, patch, toleranc
     print(f'Frozen {best}: {freeze_path} (SHA-256 {digest})')
 
 
-def load_candidate(directory: Path, *, reviewed_digest: str | None = None
-                   ) -> tuple[dict, dict, object, AudioConfig, PatchConfig, str]:
+def verify_candidate(directory: Path, *, reviewed_digest: str | None = None
+                     ) -> tuple[dict, dict, Path, AudioConfig, PatchConfig, str]:
+    """Verify the selected candidate and its metadata without deserializing weights."""
     frozen_bytes = (directory / 'frozen.json').read_bytes()
     freeze_digest = hashlib.sha256(frozen_bytes).hexdigest()
     recorded_digest = (directory / 'frozen.sha256').read_text(encoding='ascii').strip()
@@ -250,7 +252,24 @@ def load_candidate(directory: Path, *, reviewed_digest: str | None = None
     digest = sha256(path)
     if row['artifact_sha256'] != digest or row['model_version'] != f'{kind}-sha256:{digest}':
         raise ValueError('Frozen model artifact checksum mismatch')
-    return frozen, row, load_model(path), audio, patch, freeze_digest
+    return frozen, row, path, audio, patch, freeze_digest
+
+
+def load_candidate(directory: Path, *, reviewed_digest: str | None = None
+                   ) -> tuple[dict, dict, object, AudioConfig, PatchConfig, str]:
+    frozen, row, path, audio, patch, freeze_digest = verify_candidate(
+        directory, reviewed_digest=reviewed_digest)
+    model = load_verified_artifact(path, row['artifact_sha256'])
+    return frozen, row, model, audio, patch, freeze_digest
+
+
+def load_verified_artifact(path: Path, expected_sha256: str) -> object:
+    """Load exactly the bytes matching the candidate's model digest."""
+    # Deserialize the same byte snapshot that we check, even if the path is replaced later.
+    artifact = path.read_bytes()
+    if hashlib.sha256(artifact).hexdigest() != expected_sha256:
+        raise ValueError('Frozen model artifact checksum mismatch')
+    return load_model(BytesIO(artifact))
 
 
 def evaluate(args: argparse.Namespace) -> None:

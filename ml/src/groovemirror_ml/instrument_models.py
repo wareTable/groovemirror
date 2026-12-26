@@ -10,7 +10,7 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, ClassVar
+from typing import Any, BinaryIO, ClassVar
 from zipfile import BadZipFile
 
 import numpy as np
@@ -298,15 +298,17 @@ def _parameter(archive, name, dtype, shape):
     return result
 
 
-def load_model(path: str | Path) -> ClassicalModel | CNNModel:
-    """Load a local NPZ without pickle, validating version, schema and parameters."""
+def load_model(source: str | Path | BinaryIO) -> ClassicalModel | CNNModel:
+    """Load a local NPZ path or checked stream without pickle."""
+    if isinstance(source, (str, Path)):
+        with Path(source).open('rb') as stream:
+            return load_model(stream)
     try:
-        with Path(path).open('rb') as file:
-            archive = np.load(file, allow_pickle=False)
-            if not isinstance(archive, np.lib.npyio.NpzFile):
-                raise ValueError('Expected an NPZ model archive')
-            with archive:
-                return _load_archive(archive)
+        archive = np.load(source, allow_pickle=False)
+        if not isinstance(archive, np.lib.npyio.NpzFile):
+            raise ValueError('Expected an NPZ model archive')
+        with archive:
+            return _load_archive(archive)
     except (BadZipFile, EOFError, KeyError, ValueError, TypeError, OverflowError) as exc:
         raise ValueError(f'Invalid model artifact: {exc}') from exc
 
