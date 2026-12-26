@@ -25,19 +25,28 @@ def synthetic_wav() -> bytes:
         return stream.getvalue()
 
 
-def verify(port: int, timeout: float) -> None:
-    with httpx.Client(base_url=f"http://127.0.0.1:{port}", timeout=5, trust_env=False) as client:
-        health = client.get("/health")
+def verify(port: int, timeout: float, *, via_vite: bool = False) -> None:
+    origin = f"http://127.0.0.1:{port}"
+    prefix = "/api" if via_vite else ""
+    with httpx.Client(base_url=origin, timeout=5, trust_env=False) as client:
+        health = client.get(f"{prefix}/health")
         health.raise_for_status()
-        patterns = client.get("/patterns")
+        patterns = client.get(f"{prefix}/patterns")
         patterns.raise_for_status()
         pattern = next(row for row in patterns.json()["patterns"]
                        if row["pattern_id"] == "synthetic-rock-120")
-        invalid = client.post("/analyses", data={"pattern_id": pattern["pattern_id"]},
-                              files={"audio": ("invalid.wav", b"not a WAV", "audio/wav")})
-        assert 400 <= invalid.status_code < 500, invalid.status_code
+        form = {"pattern_id": pattern["pattern_id"]}
+        url = f"{prefix}/analyses"
+        invalid_wav = {"audio": ("invalid.wav", b"not a WAV", "audio/wav")}
+        if via_vite:
+            refused = client.post(url, headers={"Origin": "https://example.invalid"},
+                                  data=form, files=invalid_wav)
+            assert refused.status_code == 403 and refused.json()["detail"]["code"] == "invalid_origin"
+        headers = {"Origin": origin} if via_vite else {}
+        invalid = client.post(url, headers=headers, data=form, files=invalid_wav)
+        assert invalid.status_code == 422, invalid.status_code
         started = time.monotonic()
-        created = client.post("/analyses", data={"pattern_id": pattern["pattern_id"]},
+        created = client.post(url, headers=headers, data=form,
                               files={"audio": ("synthetic-test.wav", synthetic_wav(), "audio/wav")})
         assert created.status_code == 202, created.status_code
         post_elapsed = time.monotonic() - started
@@ -46,7 +55,7 @@ def verify(port: int, timeout: float) -> None:
         states = [payload["status"]]
         deadline = time.monotonic() + timeout
         while time.monotonic() < deadline:
-            response = client.get(f'/analyses/{payload["analysis_id"]}')
+            response = client.get(f'{url}/{payload["analysis_id"]}')
             response.raise_for_status()
             job = response.json()
             state = job["status"]
@@ -63,6 +72,8 @@ def verify(port: int, timeout: float) -> None:
                 assert len(job["lineage"]["artifact_sha256"]) == 64
                 print(f'Invalid WAV: HTTP {invalid.status_code}; upload: {post_elapsed:.3f} s; '
                       f'analysis: {" -> ".join(states)}; real report: {len(job["report"]["timeline"])} rows')
+                if via_vite:
+                    print("Vite proxy: same-origin upload accepted; other Origin returned HTTP 403.")
                 return
             assert job["predictions"] is None and job["report"] is None
             time.sleep(0.2)
@@ -71,7 +82,8 @@ def verify(port: int, timeout: float) -> None:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--port", type=int, default=8000)
+    parser.add_argument("--port", type=int, help="Override port 8000 (direct) or 5173 (Vite)")
+    parser.add_argument("--via-vite", action="store_true", help="Use /api through the live Vite proxy")
     parser.add_argument("--timeout", type=float, default=60)
     options = parser.parse_args()
-    verify(options.port, options.timeout)
+    verify(options.port or (5173 if options.via_vite else 8000), options.timeout, via_vite=options.via_vite)

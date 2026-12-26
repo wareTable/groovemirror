@@ -33,3 +33,5 @@ Do not point the prototype at another application's database or Redis instance. 
 ### Backend smoke result
 
 On Windows CPU with a dedicated PostgreSQL 17 and Redis 7 instance, the smoke script rejected an invalid WAV with HTTP 422. A generated two-second WAV returned HTTP 202 in 0.875 s, then progressed through `queued`, `running` and `succeeded`. The separate RQ worker used a digest-pinned local Phase 2 candidate to produce a 12-row rhythm timeline. This checks the service path; it is not a latency benchmark, model-quality measurement, browser test, or model promotion.
+
+With Vite running from `web/` (`npm ci`, then `npm run dev`), run `python scripts/smoke_phase5.py --via-vite` from the repository root. This checks the actual `/api` proxy and supplies the browser's matching `Origin` header. With the Vite proxy and the same local services active, the valid upload returned 202 and reached `succeeded`; the invalid WAV returned 422 and a different origin returned 403. This exercises the browser-facing HTTP path without rendering a page.
