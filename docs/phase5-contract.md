@@ -20,3 +20,16 @@ The browser shows 5 supported states: `pending`, `queued`, `running`, `succeeded
 ## Internal boundaries
 
 Python service modules live under `groovemirror_ml.phase5_*`. The settings module supplies local-only connection URIs and disk roots. PostgreSQL owns state and immutable model/pattern/config inputs; Redis only delivers an analysis UUID. Job claims and final writes use conditional state transitions, and neither duplicate delivery nor a retry can replace a terminal result. Pin the artifact before enqueue, verify the exact digest before inference, and fail the job if it is missing or changed. A local demonstration can explicitly select a pinned candidate/fixture without promoting it for production. No holdout audio is used in development or smoke tests.
+
+Run the API and worker in separate terminals from the repository root, with the same environment and a reachable local PostgreSQL/Redis instance:
+
+```text
+python -m uvicorn groovemirror_ml.phase5_api:create_app --factory --host 127.0.0.1 --port 8000 --no-proxy-headers
+python -m groovemirror_ml.phase5_worker
+```
+
+Do not point the prototype at another application's database or Redis instance. Use a separate local instance and private working directory. Keep the model bundle in place until the queue drains; changing the selected bundle does not authorize old jobs to use different weights. `python scripts/smoke_phase5.py` checks the API and worker with a generated WAV, without using a real recording. The queued status is distinct from success, even if a quick job finishes before the first poll.
+
+### Backend smoke result
+
+On Windows CPU with a dedicated PostgreSQL 17 and Redis 7 instance, the smoke script rejected an invalid WAV with HTTP 422. A generated two-second WAV returned HTTP 202 in 0.875 s, then progressed through `queued`, `running` and `succeeded`. The separate RQ worker used a digest-pinned local Phase 2 candidate to produce a 12-row rhythm timeline. This checks the service path; it is not a latency benchmark, model-quality measurement, browser test, or model promotion.
